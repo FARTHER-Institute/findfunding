@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindFunding — Federal RFP &amp; Grant Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f4f6f9;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --border: #dbe2ea;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --placeholder: #94a3b8;
+      --primary: #1d4ed8;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #1e293b;
+      --link: #1d4ed8;
+      --success: #047857;
+      --warning: #b45309;
+      --error: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --sidebar: #1e293b;
+        --border: #334155;
+        --card-border: #1f2937;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --placeholder: #64748b;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #e2e8f0;
+        --link: #60a5fa;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+    }
+    body {
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+    }
+    .pill-success { color: var(--success); border: 1px solid var(--success); }
+    .pill-warning { color: var(--warning); border: 1px solid var(--warning); }
+    .pill-muted { color: var(--muted-foreground); border: 1px solid var(--border); }
+    .pill-primary { color: var(--primary); border: 1px solid var(--primary); }
+    .pill-accent { color: var(--link); border: 1px solid var(--link); }
+    .row-selected { background-color: var(--secondary); }
+  </style>
+</head>
+<body class="antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-3 min-w-0">
+
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)]">FindFunding</h1>
+            <span id="modeBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full pill-primary">Live Federal API</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Search live U.S. federal RFPs, contract solicitations, and grant funding opportunities
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="filtersToggleBtn" type="button" class="sm:hidden text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">Filters</button>
+          <button id="settingsBtn" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">Settings</button>
+        </div>
+      </div>
+
+      <form id="searchForm" class="flex flex-col sm:flex-row gap-2">
+        <input
+          id="keywordInput"
+          type="text"
+          placeholder="Enter a keyword (e.g., climate, cybersecurity, robotics, energy, health)..."
+          autocomplete="off"
+          class="flex-1 min-w-0 px-3.5 py-2.5 text-sm rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+        <button id="searchBtn" type="submit" class="px-5 py-2.5 text-sm font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap">Search</button>
+      </form>
+
+      <div class="flex items-center gap-1.5 flex-wrap text-xs">
+        <span class="text-[var(--muted-foreground)]">Try:</span>
+        <button type="button" data-kw="climate" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">climate</button>
+        <button type="button" data-kw="cybersecurity" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">cybersecurity</button>
+        <button type="button" data-kw="robotics" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">robotics</button>
+        <button type="button" data-kw="energy" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">energy</button>
+        <button type="button" data-kw="health" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">health</button>
+        <button type="button" data-kw="artificial intelligence" class="quick-kw px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 cursor-pointer">artificial intelligence</button>
+      </div>
+
+      <div id="filterBar" class="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-[var(--card-border)] text-xs">
+        <div class="flex items-center gap-3">
+          <span class="font-semibold text-[var(--muted-foreground)]">Sources:</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="chkGrants" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Grants.gov</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="chkSam" type="checkbox" class="accent-[var(--primary)]" />
+            <span>SAM.gov</span>
+          </label>
+        </div>
+
+        <label class="inline-flex items-center gap-1.5">
+          <span class="font-semibold text-[var(--muted-foreground)]">Status:</span>
+          <select id="statusSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs">
+            <option value="open_and_forecasted">Open &amp; Forecasted</option>
+            <option value="posted">Open / Posted Only</option>
+            <option value="forecasted">Forecasted Only</option>
+            <option value="closed">Closed</option>
+            <option value="all">All Statuses</option>
+          </select>
+        </label>
+
+        <label class="inline-flex items-center gap-1.5">
+          <span class="font-semibold text-[var(--muted-foreground)]">Max / source:</span>
+          <select id="limitSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+
+        <div class="flex-1 min-w-[160px] flex items-center justify-end gap-2">
+          <input id="refineInput" type="text" placeholder="Filter listed results..." class="w-full sm:w-48 px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-xs" />
+          <button id="exportBtn" type="button" disabled class="px-3 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-40 cursor-pointer whitespace-nowrap">Export CSV</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="noticeBanner" class="hidden bg-[var(--card)] border border-[var(--warning)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div id="noticeText" class="text-[var(--foreground)] flex-1 min-w-0"></div>
+      <div id="noticeActions" class="flex items-center gap-2 shrink-0"></div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--muted-foreground)]">
+      <div id="statusText">Enter a keyword and click Search to find federal RFPs and grant opportunities.</div>
+      <div id="liveLinks" class="hidden flex items-center gap-3">
+        <a id="grantsPortalLink" href="#" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline">Open on Grants.gov ↗</a>
+        <a id="samPortalLink" href="#" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline">Open on SAM.gov ↗</a>
+      </div>
+    </div>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <section id="listPane" class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden min-w-0">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] bg-[var(--sidebar)] text-[var(--muted-foreground)] select-none">
+                <th data-sort="source" class="sort-col py-2.5 px-3 font-semibold cursor-pointer whitespace-nowrap hover:text-[var(--foreground)]">Source</th>
+                <th data-sort="title" class="sort-col py-2.5 px-3 font-semibold cursor-pointer hover:text-[var(--foreground)]">Title</th>
+                <th data-sort="agency" class="sort-col py-2.5 px-3 font-semibold cursor-pointer whitespace-nowrap hover:text-[var(--foreground)]">Agency</th>
+                <th data-sort="status" class="sort-col py-2.5 px-3 font-semibold cursor-pointer whitespace-nowrap hover:text-[var(--foreground)]">Status</th>
+                <th data-sort="closeDate" class="sort-col py-2.5 px-3 font-semibold cursor-pointer whitespace-nowrap hover:text-[var(--foreground)]">Close / Due</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody" class="divide-y divide-[var(--card-border)]">
+              <tr>
+                <td colspan="5" class="py-12 px-4 text-center text-[var(--muted-foreground)]">
+                  Type a keyword above (or click a suggested topic) and press <strong>Search</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside id="detailPane" class="hidden lg:block lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 min-w-0 space-y-3">
+        <div id="detailEmpty" class="py-12 px-4 text-center space-y-2">
+          <p class="text-sm font-semibold text-[var(--foreground)]">No Opportunity Selected</p>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Select any RFP from the list to view its full synopsis, funding range, eligibility, agency contact, and official link.
+          </p>
+        </div>
+
+        <div id="detailContent" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <button id="mobileBackBtn" type="button" class="lg:hidden text-xs font-medium px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">← Back to Results</button>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="detailSourcePill" class="text-xs font-semibold px-2 py-0.5 rounded"></span>
+              <span id="detailStatusPill" class="text-xs font-semibold px-2 py-0.5 rounded"></span>
+            </div>
+            <span id="detailLoading" class="hidden text-xs text-[var(--muted-foreground)]">Loading details…</span>
+          </div>
+
+          <h2 id="detailTitle" class="text-base font-bold leading-snug text-[var(--foreground)]"></h2>
+          <div id="detailMeta" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a id="detailOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">Open Official Listing ↗</a>
+            <button id="detailCopyBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">Copy Link</button>
+          </div>
+
+          <div class="border-t border-[var(--card-border)] pt-3 space-y-3 text-xs leading-relaxed" id="detailBody"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+    <div class="w-full max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-[var(--foreground)]">SAM.gov Contract Opportunities Settings</h2>
+        <button id="closeSettingsBtn" type="button" class="text-xs px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Close</button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <strong>Grants.gov</strong> works immediately with no API key. To also search federal contract RFPs on
+        <strong>SAM.gov</strong>, request a free Public API Key at
+        <a href="https://sam.gov/" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] underline">sam.gov</a>
+        (Profile → Account Details → Public API Key) and enter it below. It stays in your browser only.
+      </p>
+      <div class="space-y-3 text-xs">
+        <label class="block space-y-1">
+          <span class="font-semibold text-[var(--foreground)]">SAM.gov Public API Key</span>
+          <div class="flex gap-2">
+            <input id="samKeyInput" type="password" placeholder="Paste your SAM.gov Public API key..." class="flex-1 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs" />
+            <button id="toggleKeyBtn" type="button" class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Show</button>
+          </div>
+        </label>
+        <label class="block space-y-1">
+          <span class="font-semibold text-[var(--foreground)]">SAM.gov Posted Date Lookback (7–365 days)</span>
+          <input id="samLookbackInput" type="number" min="7" max="365" value="180" class="w-32 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs" />
+        </label>
+      </div>
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--card-border)]">
+        <button id="clearKeyBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Clear Key</button>
+        <div class="flex items-center gap-2">
+          <button id="cancelSettingsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Cancel</button>
+          <button id="saveSettingsBtn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GRANTS_SEARCH2_URL = "https://api.grants.gov/v1/api/search2";
+    const GRANTS_FETCH_URL = "https://api.grants.gov/v1/api/fetchOpportunity";
+    const SAM_SEARCH_URL = "https://api.sam.gov/opportunities/v2/search";
+
+    const STATUS_MAP = {
+      open_and_forecasted: "posted|forecasted",
+      posted: "posted",
+      forecasted: "forecasted",
+      closed: "closed",
+      all: "posted|forecasted|closed|archived",
+    };
+
+    const state = {
+      keyword: "",
+      opportunities: [],
+      selectedKey: null,
+      detailsCache: new Map(),
+      sortCol: null,
+      sortAsc: true,
+      refineText: "",
+      samApiKey: "",
+      samLookbackDays: 180,
+    };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem("findfunding_web_settings");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state.samApiKey = String(parsed.samApiKey || "").trim();
+        const days = parseInt(parsed.samLookbackDays, 10);
+        if (!Number.isNaN(days) && days >= 7 && days <= 365) state.samLookbackDays = days;
+      } catch (_) {}
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem("findfunding_web_settings", JSON.stringify({
+          samApiKey: state.samApiKey,
+          samLookbackDays: state.samLookbackDays,
+        }));
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function htmlToPlainText(raw) {
+      if (!raw) return "";
+      const doc = new DOMParser().parseFromString(String(raw), "text/html");
+      const text = (doc.body && doc.body.textContent) || "";
+      return text.replace(/\u00a0|\u202f/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    function parseDateToIso(val) {
+      if (!val) return "";
+      const s = String(val).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (us) return `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
+      return "";
+    }
+
+    function formatCurrency(val) {
+      if (val === null || val === undefined || val === "") return "";
+      const num = Number(String(val).replace(/[$,]/g, ""));
+      if (!Number.isFinite(num) || num <= 0) return "";
+      return "$" + num.toLocaleString("en-US", { maximumFractionDigits: num % 1 === 0 ? 0 : 2 });
+    }
+
+    function formatMmDdYyyy(dt) {
+      return `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}/${dt.getFullYear()}`;
+    }
+
+    async function searchGrantsGov(keyword, statusFilter, maxRows) {
+      const resp = await fetch(GRANTS_SEARCH2_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          keyword,
+          oppStatuses: STATUS_MAP[statusFilter] || "posted|forecasted",
+          rows: maxRows,
+          startRecordNum: 0,
+        }),
+      });
+      if (!resp.ok) throw new Error(`Grants.gov returned HTTP ${resp.status}`);
+      const json = await resp.json();
+      if (json.errorcode && json.errorcode !== 0) throw new Error(json.msg || "Grants.gov API error");
+      const data = json.data || {};
+      const hits = Array.isArray(data.oppHits) ? data.oppHits : [];
+      const items = hits.map((hit) => {
+        const id = String(hit.id || "").trim();
+        const statusRaw = String(hit.oppStatus || "posted").trim();
+        return {
+          key: `grants_gov:${id}`,
+          source: "Grants.gov",
+          sourceId: "grants_gov",
+          id,
+          number: String(hit.number || "").trim(),
+          title: htmlToPlainText(hit.title || "Untitled Opportunity"),
+          agency: String(hit.agency || hit.agencyCode || "Federal Agency").trim(),
+          status: statusRaw ? statusRaw[0].toUpperCase() + statusRaw.slice(1) : "Posted",
+          postedDate: parseDateToIso(hit.openDate),
+          closeDate: parseDateToIso(hit.closeDate),
+          url: `https://www.grants.gov/search-results-detail/${id}`,
+          type: hit.docType === "forecast" ? "Grant Forecast" : "Grant / Cooperative Agreement",
+          codes: Array.isArray(hit.cfdaList) ? hit.cfdaList.map(String) : [],
+          setAside: "",
+        };
+      });
+      return { items, total: Number(data.hitCount || items.length) };
+    }
+
+    async function fetchGrantsGovDetails(opp) {
+      const oppId = /^\d+$/.test(opp.id) ? Number(opp.id) : opp.id;
+      const resp = await fetch(GRANTS_FETCH_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ opportunityId: oppId }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const data = json.data || {};
+      const record = data.synopsis || data.forecast || {};
+      const applicantTypes = (record.applicantTypes || []).map((t) => (t && t.description ? String(t.description).trim() : "")).filter(Boolean);
+      const eligDesc = htmlToPlainText(record.applicantEligibilityDesc || "");
+      return {
+        description: htmlToPlainText(record.synopsisDesc || record.forecastDesc || ""),
+        eligibility: [applicantTypes.length ? `Eligible Applicant Types: ${applicantTypes.join("; ")}` : "", eligDesc].filter(Boolean).join("\n\n"),
+        awardFloor: formatCurrency(record.awardFloorFormatted || record.awardFloor),
+        awardCeiling: formatCurrency(record.awardCeilingFormatted || record.awardCeiling),
+        estimatedFunding: formatCurrency(record.estimatedFundingFormatted || record.estimatedFunding),
+        costSharing: typeof record.costSharing === "boolean" ? record.costSharing : null,
+        instruments: (record.fundingInstruments || []).map((i) => i.description).filter(Boolean),
+        categories: (record.fundingActivityCategories || []).map((c) => c.description).filter(Boolean),
+        contactName: String(record.agencyContactDesc || record.agencyContactName || "").replace(/\n/g, " — ").trim(),
+        contactEmail: String(record.agencyContactEmail || "").trim(),
+        contactPhone: String(record.agencyContactPhone || record.agencyPhone || "").trim(),
+        extraUrl: String(record.fundingDescLinkUrl || "").trim(),
+        extraLabel: String(record.fundingDescLinkDesc || "").trim(),
+      };
+    }
+
+    async function searchSamGov(keyword, statusFilter, maxRows) {
+      if (!state.samApiKey) {
+        const err = new Error("SAM.gov requires a free Public API key. Click Settings to add yours.");
+        err.needsApiKey = true;
+        throw err;
+      }
+      if (statusFilter === "closed") return { items: [], total: 0 };
+      const end = new Date();
+      const start = new Date(end.getTime() - Math.min(364, Math.max(7, state.samLookbackDays)) * 86400000);
+      const params = new URLSearchParams({
+        api_key: state.samApiKey,
+        title: keyword,
+        postedFrom: formatMmDdYyyy(start),
+        postedTo: formatMmDdYyyy(end),
+        limit: String(maxRows),
+        offset: "0",
+      });
+      if (statusFilter === "forecasted") params.set("ptype", "p");
+      else if (statusFilter === "posted") params.set("ptype", "o");
+
+      const resp = await fetch(`${SAM_SEARCH_URL}?${params.toString()}`);
+      if (resp.status === 401 || resp.status === 403 || resp.status === 404) throw new Error("SAM.gov rejected the API key. Check or regenerate it in Settings.");
+      if (resp.status === 429) throw new Error("SAM.gov daily API rate limit reached.");
+      if (!resp.ok) throw new Error(`SAM.gov returned HTTP ${resp.status}`);
+      const json = await resp.json();
+      const rows = Array.isArray(json.opportunitiesData) ? json.opportunitiesData : [];
+      const items = rows.map((row) => {
+        const id = String(row.noticeId || "").trim();
+        const agencyPath = String(row.fullParentPathName || "").split(".").map((p) => p.trim()).filter(Boolean).slice(0, 2).join(" / ");
+        const contacts = Array.isArray(row.pointOfContact) ? row.pointOfContact : [];
+        const poc = contacts.find((c) => String(c.type || "").toLowerCase() === "primary") || contacts[0] || {};
+        return {
+          key: `sam_gov:${id}`,
+          source: "SAM.gov",
+          sourceId: "sam_gov",
+          id,
+          number: String(row.solicitationNumber || id).trim(),
+          title: htmlToPlainText(row.title || "Untitled Notice"),
+          agency: agencyPath || "Federal Agency",
+          status: String(row.active || "Yes").toLowerCase() === "yes" ? "Active" : "Inactive",
+          postedDate: parseDateToIso(row.postedDate),
+          closeDate: parseDateToIso(row.responseDeadLine),
+          url: String(row.uiLink || `https://sam.gov/opp/${id}/view`).trim(),
+          type: String(row.type || row.baseType || "Contract Solicitation").trim(),
+          codes: row.naicsCode ? [`NAICS ${row.naicsCode}`] : [],
+          setAside: String(row.typeOfSetAsideDescription || row.typeOfSetAside || "").trim(),
+          contactName: String(poc.fullName || poc.fullname || "").trim(),
+          contactEmail: String(poc.email || "").trim(),
+          contactPhone: String(poc.phone || "").trim(),
+        };
+      });
+      return { items, total: Number(json.totalRecords || items.length) };
+    }
+
+    const el = {
+      form: document.getElementById("searchForm"),
+      keyword: document.getElementById("keywordInput"),
+      searchBtn: document.getElementById("searchBtn"),
+      chkGrants: document.getElementById("chkGrants"),
+      chkSam: document.getElementById("chkSam"),
+      statusSelect: document.getElementById("statusSelect"),
+      limitSelect: document.getElementById("limitSelect"),
+      refineInput: document.getElementById("refineInput"),
+      exportBtn: document.getElementById("exportBtn"),
+      filterBar: document.getElementById("filterBar"),
+      filtersToggleBtn: document.getElementById("filtersToggleBtn"),
+      noticeBanner: document.getElementById("noticeBanner"),
+      noticeText: document.getElementById("noticeText"),
+      noticeActions: document.getElementById("noticeActions"),
+      statusText: document.getElementById("statusText"),
+      liveLinks: document.getElementById("liveLinks"),
+      grantsPortalLink: document.getElementById("grantsPortalLink"),
+      samPortalLink: document.getElementById("samPortalLink"),
+      resultsBody: document.getElementById("resultsBody"),
+      listPane: document.getElementById("listPane"),
+      detailPane: document.getElementById("detailPane"),
+      detailEmpty: document.getElementById("detailEmpty"),
+      detailContent: document.getElementById("detailContent"),
+      detailSourcePill: document.getElementById("detailSourcePill"),
+      detailStatusPill: document.getElementById("detailStatusPill"),
+      detailLoading: document.getElementById("detailLoading"),
+      detailTitle: document.getElementById("detailTitle"),
+      detailMeta: document.getElementById("detailMeta"),
+      detailOpenLink: document.getElementById("detailOpenLink"),
+      detailCopyBtn: document.getElementById("detailCopyBtn"),
+      detailBody: document.getElementById("detailBody"),
+      mobileBackBtn: document.getElementById("mobileBackBtn"),
+      settingsBtn: document.getElementById("settingsBtn"),
+      settingsModal: document.getElementById("settingsModal"),
+      closeSettingsBtn: document.getElementById("closeSettingsBtn"),
+      cancelSettingsBtn: document.getElementById("cancelSettingsBtn"),
+      saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+      clearKeyBtn: document.getElementById("clearKeyBtn"),
+      samKeyInput: document.getElementById("samKeyInput"),
+      samLookbackInput: document.getElementById("samLookbackInput"),
+      toggleKeyBtn: document.getElementById("toggleKeyBtn"),
+    };
+
+    function syncSettingsUI() {
+      el.settingsBtn.textContent = state.samApiKey ? "Settings (SAM.gov Ready)" : "Settings";
+    }
+
+    function showNotice(message, actions = []) {
+      el.noticeText.textContent = message;
+      el.noticeActions.innerHTML = "";
+      for (const act of actions) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer";
+        btn.textContent = act.label;
+        btn.addEventListener("click", act.onClick);
+        el.noticeActions.appendChild(btn);
+      }
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.className = "px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      dismiss.textContent = "Dismiss";
+      dismiss.addEventListener("click", () => el.noticeBanner.classList.add("hidden"));
+      el.noticeActions.appendChild(dismiss);
+      el.noticeBanner.classList.remove("hidden");
+    }
+
+    function statusPillClass(status) {
+      const s = String(status || "").toLowerCase();
+      if (s === "posted" || s === "active") return "pill-success";
+      if (s === "forecasted") return "pill-warning";
+      return "pill-muted";
+    }
+
+    function getVisibleOpportunities() {
+      let list = [...state.opportunities];
+      const q = state.refineText.trim().toLowerCase();
+      if (q) {
+        const tokens = q.split(/\s+/);
+        list = list.filter((o) => {
+          const hay = `${o.title} ${o.agency} ${o.number} ${o.status} ${o.source} ${o.codes.join(" ")}`.toLowerCase();
+          return tokens.every((t) => hay.includes(t));
+        });
+      }
+      if (state.sortCol) {
+        const dir = state.sortAsc ? 1 : -1;
+        list.sort((a, b) => {
+          let av = a[state.sortCol] || "";
+          let bv = b[state.sortCol] || "";
+          if (state.sortCol === "closeDate") { av = av || "9999-12-31"; bv = bv || "9999-12-31"; }
+          return String(av).localeCompare(String(bv)) * dir;
+        });
+      }
+      return list;
+    }
+
+    function renderTable() {
+      const visible = getVisibleOpportunities();
+      el.exportBtn.disabled = visible.length === 0;
+      if (!visible.length) {
+        el.resultsBody.innerHTML = `<tr><td colspan="5" class="py-10 px-4 text-center text-[var(--muted-foreground)]">${state.keyword ? `No matching federal RFPs found for “${escapeHtml(state.keyword)}”.` : "Enter a keyword above and click Search."}</td></tr>`;
+        return;
+      }
+      el.resultsBody.innerHTML = visible.map((opp) => {
+        const selected = opp.key === state.selectedKey ? "row-selected" : "hover:bg-[var(--secondary)]/50";
+        const srcPill = opp.sourceId === "grants_gov" ? "pill-primary" : "pill-accent";
+        return `
+          <tr data-key="${escapeHtml(opp.key)}" class="opp-row cursor-pointer transition-colors ${selected}">
+            <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-xs font-semibold ${srcPill}">${escapeHtml(opp.source)}</span></td>
+            <td class="py-2.5 px-3 font-medium text-[var(--foreground)] min-w-[200px]">
+              <div class="line-clamp-2">${escapeHtml(opp.title)}</div>
+              ${opp.number ? `<div class="text-xs text-[var(--muted-foreground)] font-mono mt-0.5">${escapeHtml(opp.number)}</div>` : ""}
+            </td>
+            <td class="py-2.5 px-3 text-[var(--muted-foreground)] max-w-[170px]"><div class="truncate" title="${escapeHtml(opp.agency)}">${escapeHtml(opp.agency)}</div></td>
+            <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-xs font-semibold ${statusPillClass(opp.status)}">${escapeHtml(opp.status)}</span></td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[var(--muted-foreground)]">${escapeHtml(opp.closeDate || "Open / TBD")}</td>
+          </tr>`;
+      }).join("");
+      el.resultsBody.querySelectorAll(".opp-row").forEach((tr) => {
+        tr.addEventListener("click", () => selectOpportunity(tr.dataset.key, true));
+      });
+    }
+
+    function renderDetailBody(d) {
+      const blocks = [];
+      const funding = [];
+      if (d.estimatedFunding) funding.push(`<strong>Estimated Total Funding:</strong> ${escapeHtml(d.estimatedFunding)}`);
+      if (d.awardFloor || d.awardCeiling) funding.push(`<strong>Award Range:</strong> ${escapeHtml(d.awardFloor || "Unspecified")} – ${escapeHtml(d.awardCeiling || "Unspecified")}`);
+      if (typeof d.costSharing === "boolean") funding.push(`<strong>Cost Sharing Required:</strong> ${d.costSharing ? "Yes" : "No"}`);
+      if (d.instruments && d.instruments.length) funding.push(`<strong>Instrument:</strong> ${escapeHtml(d.instruments.join(", "))}`);
+      if (d.categories && d.categories.length) funding.push(`<strong>Categories:</strong> ${escapeHtml(d.categories.join(", "))}`);
+      if (funding.length) blocks.push(`<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--card-border)] space-y-1">${funding.map((f) => `<div>${f}</div>`).join("")}</div>`);
+      if (d.description) blocks.push(`<div class="space-y-1"><h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Description / Synopsis</h3><p class="whitespace-pre-line text-[var(--foreground)]">${escapeHtml(d.description)}</p></div>`);
+      if (d.eligibility) blocks.push(`<div class="space-y-1"><h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Eligibility</h3><p class="whitespace-pre-line text-[var(--foreground)]">${escapeHtml(d.eligibility)}</p></div>`);
+      const contact = [];
+      if (d.contactName) contact.push(`<strong>Contact:</strong> ${escapeHtml(d.contactName)}`);
+      if (d.contactEmail) contact.push(`<strong>Email:</strong> <a class="text-[var(--link)] underline" href="mailto:${escapeHtml(d.contactEmail)}">${escapeHtml(d.contactEmail)}</a>`);
+      if (d.contactPhone) contact.push(`<strong>Phone:</strong> ${escapeHtml(d.contactPhone)}`);
+      if (d.extraUrl) contact.push(`<strong>Additional Info:</strong> <a class="text-[var(--link)] underline" target="_blank" rel="noopener noreferrer" href="${escapeHtml(d.extraUrl)}">${escapeHtml(d.extraLabel || d.extraUrl)}</a>`);
+      if (contact.length) blocks.push(`<div class="space-y-1"><h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Agency Contact &amp; Links</h3><div class="space-y-0.5">${contact.map((c) => `<div>${c}</div>`).join("")}</div></div>`);
+      el.detailBody.innerHTML = blocks.join("") || `<p class="text-[var(--muted-foreground)]">Click <strong>Open Official Listing ↗</strong> for full details.</p>`;
+    }
+
+    async function selectOpportunity(key, openMobileDetail = false) {
+      const opp = state.opportunities.find((o) => o.key === key);
+      if (!opp) return;
+      state.selectedKey = key;
+      renderTable();
+      if (openMobileDetail && window.innerWidth < 1024) {
+        el.listPane.classList.add("hidden");
+        el.detailPane.classList.remove("hidden");
+      } else {
+        el.detailPane.classList.remove("hidden");
+      }
+      el.detailEmpty.classList.add("hidden");
+      el.detailContent.classList.remove("hidden");
+      el.detailSourcePill.textContent = opp.source;
+      el.detailSourcePill.className = `text-xs font-semibold px-2 py-0.5 rounded ${opp.sourceId === "grants_gov" ? "pill-primary" : "pill-accent"}`;
+      el.detailStatusPill.textContent = opp.status;
+      el.detailStatusPill.className = `text-xs font-semibold px-2 py-0.5 rounded ${statusPillClass(opp.status)}`;
+      el.detailTitle.textContent = opp.title;
+      el.detailMeta.innerHTML = [
+        `<strong>Agency:</strong> ${escapeHtml(opp.agency)}`,
+        opp.number ? `<strong>Number:</strong> ${escapeHtml(opp.number)}` : "",
+        opp.type ? `<strong>Type:</strong> ${escapeHtml(opp.type)}` : "",
+        opp.postedDate ? `<strong>Posted:</strong> ${escapeHtml(opp.postedDate)}` : "",
+        `<strong>Close / Due:</strong> ${escapeHtml(opp.closeDate || "Open / Not specified")}`,
+        opp.codes.length ? `<strong>${opp.sourceId === "grants_gov" ? "ALN / CFDA" : "Code"}:</strong> ${escapeHtml(opp.codes.join(", "))}` : "",
+        opp.setAside ? `<strong>Set-Aside:</strong> ${escapeHtml(opp.setAside)}` : "",
+      ].filter(Boolean).join(" &nbsp;•&nbsp; ");
+      el.detailOpenLink.href = opp.url;
+
+      const cached = state.detailsCache.get(key);
+      if (cached) {
+        el.detailLoading.classList.add("hidden");
+        renderDetailBody(cached);
+        return;
+      }
+
+      if (opp.sourceId === "grants_gov") {
+        el.detailLoading.classList.remove("hidden");
+        el.detailBody.innerHTML = `<p class="text-[var(--muted-foreground)]">Fetching full synopsis and funding limits from Grants.gov…</p>`;
+        try {
+          const details = await fetchGrantsGovDetails(opp);
+          state.detailsCache.set(key, details);
+          if (state.selectedKey === key) {
+            el.detailLoading.classList.add("hidden");
+            renderDetailBody(details);
+          }
+        } catch (err) {
+          if (state.selectedKey === key) {
+            el.detailLoading.classList.add("hidden");
+            el.detailBody.innerHTML = `<p class="text-[var(--muted-foreground)]">Could not load extended details (${escapeHtml(err.message)}). Click <strong>Open Official Listing ↗</strong> above.</p>`;
+          }
+        }
+      } else {
+        el.detailLoading.classList.add("hidden");
+        renderDetailBody({
+          description: "Full solicitation documents and attachments are hosted on SAM.gov. Click Open Official Listing above to view the complete RFP.",
+          eligibility: opp.setAside ? `Set-Aside: ${opp.setAside}` : "",
+          contactName: opp.contactName || "",
+          contactEmail: opp.contactEmail || "",
+          contactPhone: opp.contactPhone || "",
+        });
+      }
+    }
+
+    async function runSearch() {
+      const keyword = el.keyword.value.trim();
+      if (!keyword) { el.statusText.textContent = "Please enter a keyword to search."; el.keyword.focus(); return; }
+      const useGrants = el.chkGrants.checked;
+      const useSam = el.chkSam.checked;
+      if (!useGrants && !useSam) { el.statusText.textContent = "Select at least one federal source."; return; }
+
+      const statusFilter = el.statusSelect.value;
+      const maxRows = parseInt(el.limitSelect.value, 10) || 50;
+      state.keyword = keyword;
+      state.selectedKey = null;
+      state.opportunities = [];
+      state.refineText = "";
+      el.refineInput.value = "";
+      el.noticeBanner.classList.add("hidden");
+      el.searchBtn.disabled = true;
+      el.searchBtn.textContent = "Searching…";
+      el.statusText.textContent = `Searching federal funding sources for “${keyword}”…`;
+      el.grantsPortalLink.href = `https://www.grants.gov/search-grants?keyword=${encodeURIComponent(keyword)}`;
+      el.samPortalLink.href = `https://sam.gov/search/?index=opp&keywords=${encodeURIComponent(keyword)}&is_active=true`;
+      el.liveLinks.classList.remove("hidden");
+
+      const errors = [];
+      let needsApiKey = false;
+      const summaries = [];
+      const merged = [];
+      const tasks = [];
+
+      if (useGrants) {
+        tasks.push(searchGrantsGov(keyword, statusFilter, maxRows)
+          .then((res) => { summaries.push(`Grants.gov: ${res.items.length} of ${res.total.toLocaleString()}`); merged.push(...res.items); })
+          .catch((err) => errors.push(`Grants.gov: ${err.message}`)));
+      }
+      if (useSam) {
+        tasks.push(searchSamGov(keyword, statusFilter, maxRows)
+          .then((res) => { summaries.push(`SAM.gov: ${res.items.length} of ${res.total.toLocaleString()}`); merged.push(...res.items); })
+          .catch((err) => { if (err.needsApiKey) needsApiKey = true; errors.push(`SAM.gov: ${err.message}`); }));
+      }
+
+      await Promise.all(tasks);
+
+      if (errors.length) {
+        showNotice(errors.join("  |  "), needsApiKey ? [{ label: "Configure SAM.gov Key", onClick: openSettingsModal }] : []);
+      }
+
+      state.opportunities = merged;
+      el.searchBtn.disabled = false;
+      el.searchBtn.textContent = "Search";
+      el.statusText.textContent = `Showing ${merged.length} opportunities for “${keyword}”${summaries.length ? ` (${summaries.join("; ")})` : ""}`;
+      renderTable();
+      if (merged.length > 0) selectOpportunity(merged[0].key, false);
+      else { el.detailContent.classList.add("hidden"); el.detailEmpty.classList.remove("hidden"); }
+    }
+
+    function exportCsv() {
+      const rows = getVisibleOpportunities();
+      if (!rows.length) return;
+      const esc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+      const lines = [["Source", "Title", "Agency", "Number", "Status", "Posted Date", "Close / Due Date", "Type", "Codes", "Official URL"].map(esc).join(",")];
+      for (const o of rows) lines.push([o.source, o.title, o.agency, o.number, o.status, o.postedDate, o.closeDate, o.type, o.codes.join("; "), o.url].map(esc).join(","));
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const slug = state.keyword.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "results";
+      a.href = url;
+      a.download = `rfps_${slug}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function openSettingsModal() {
+      el.samKeyInput.value = state.samApiKey;
+      el.samLookbackInput.value = String(state.samLookbackDays);
+      el.settingsModal.classList.remove("hidden");
+    }
+    function closeSettingsModal() { el.settingsModal.classList.add("hidden"); }
+
+    el.form.addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
+    document.querySelectorAll(".quick-kw").forEach((btn) => btn.addEventListener("click", () => { el.keyword.value = btn.dataset.kw; runSearch(); }));
+    el.filtersToggleBtn.addEventListener("click", () => { el.filterBar.classList.toggle("hidden"); el.filterBar.classList.toggle("flex"); });
+    el.refineInput.addEventListener("input", () => { state.refineText = el.refineInput.value; renderTable(); });
+    el.exportBtn.addEventListener("click", exportCsv);
+    document.querySelectorAll(".sort-col").forEach((th) => th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (state.sortCol === col) state.sortAsc = !state.sortAsc; else { state.sortCol = col; state.sortAsc = true; }
+      renderTable();
+    }));
+    el.mobileBackBtn.addEventListener("click", () => { el.detailPane.classList.add("hidden"); el.listPane.classList.remove("hidden"); });
+    el.detailCopyBtn.addEventListener("click", async () => {
+      const opp = state.opportunities.find((o) => o.key === state.selectedKey);
+      if (!opp || !opp.url) return;
+      try { await navigator.clipboard.writeText(opp.url); el.detailCopyBtn.textContent = "Copied!"; setTimeout(() => (el.detailCopyBtn.textContent = "Copy Link"), 1500); } catch (_) {}
+    });
+    el.settingsBtn.addEventListener("click", openSettingsModal);
+    el.closeSettingsBtn.addEventListener("click", closeSettingsModal);
+    el.cancelSettingsBtn.addEventListener("click", closeSettingsModal);
+    el.clearKeyBtn.addEventListener("click", () => { el.samKeyInput.value = ""; });
+    el.toggleKeyBtn.addEventListener("click", () => {
+      const isPwd = el.samKeyInput.type === "password";
+      el.samKeyInput.type = isPwd ? "text" : "password";
+      el.toggleKeyBtn.textContent = isPwd ? "Hide" : "Show";
+    });
+    el.saveSettingsBtn.addEventListener("click", () => {
+      state.samApiKey = el.samKeyInput.value.trim();
+      const days = parseInt(el.samLookbackInput.value, 10);
+      state.samLookbackDays = !Number.isNaN(days) ? Math.min(365, Math.max(7, days)) : 180;
+      saveSettings();
+      syncSettingsUI();
+      if (state.samApiKey) el.chkSam.checked = true;
+      closeSettingsModal();
+    });
+
+    loadSettings();
+    syncSettingsUI();
+    if (state.samApiKey) el.chkSam.checked = true;
+    el.keyword.focus();
+  </script>
+</body>
+</html>
