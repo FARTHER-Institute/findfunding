@@ -1,6 +1,14 @@
 # FindFunding
 
-A cross-platform Python desktop application (PySide6 / Qt) for searching U.S. federal RFPs, contract solicitations, and grant funding opportunities by keyword.
+A cross-platform Python desktop application (PySide6 / Qt) and standalone web app for searching U.S. federal RFPs, contract solicitations, and grant funding opportunities by keyword.
+
+## Run in Your Browser
+
+Launch the live web version directly in any browser (no installation required):
+
+**[Launch FindFunding Web App](https://farther-institute.github.io/findfunding/)**
+
+*(Published automatically from `docs/index.html` on `main`; a standalone copy is also available in `web/index.html`.)*
 
 ## Features
 
@@ -10,7 +18,7 @@ A cross-platform Python desktop application (PySide6 / Qt) for searching U.S. fe
 - **Rich Opportunity Inspector**: Selecting any row displays the full synopsis, award floor/ceiling, eligibility criteria, agency contact details, and a one-click button to open the official federal listing in your browser.
 - **Sort, Filter, and Export**: Sort chronologically by Posted or Close/Due date, filter listed results instantly, and export visible results to CSV.
 
-## Quick Start
+## Desktop App Quick Start
 
 Requires **Python 3.10+**.
 
